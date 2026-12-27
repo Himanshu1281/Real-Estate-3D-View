@@ -1,6 +1,5 @@
-import '@fontsource-variable/bricolage-grotesque'
+import { lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { App } from './App'
-import './styles.css'
 
-createRoot(document.getElementById('root')!).render(<App />)
+const Page = location.pathname.startsWith('/worli') ? lazy(() => import('./tower/Tower')) : lazy(() => import('./world/WorldApp'))
+createRoot(document.getElementById('root')!).render(<Suspense><Page /></Suspense>)

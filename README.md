@@ -1,33 +1,52 @@
-# Worli Point
+# Asli Ghar
 
-A React and TypeScript site where a buyer picks a floor, opens the flat from above, walks through it, and sees the real surroundings in any weather or at any hour.
+A property site for India on a real map. Search an area, open a real building, stand on any floor and look out, in any weather or at any hour. Owners list homes with ordinary photos, 360° photos or a 3D scan. React and TypeScript.
 
 ## Run
 
 ```
 npm install
-npm run dev      # http://localhost:5180
-npm run build    # type-check and production build in dist/
+npm run dev      # http://localhost:5180, site and API together
+npm run build    # type-check and build into dist/
+npm start        # serves dist/ and the API on port 8080 (set PORT to change)
 ```
+
+Needs Node 24. Listings are kept in `server/data/` (a SQLite file and the uploads), which is not in version control. Back it up.
 
 ## Where things are
 
 | Path | What it does |
 | --- | --- |
-| src/config.ts | Tower size, floors, rotation and the flat's room plan |
-| src/ui/ | React interface |
-| src/live.ts | Live weather, air quality and waves |
-| src/engine/ | 3D: city, tower, flat, sky, camera, sound |
-| scripts/build-site.mjs | Turns raw open data into public/data (npm run data) |
-| scripts/fetch-assets.mjs | Downloads the CC0 furniture and textures (npm run assets) |
+| src/world/ | The site: map, search, listings, floor view, weather, tours |
+| src/world/BuildingLayer.ts | Draws the buildings, their shadows and windows |
+| src/world/sources.ts | Every outside data service the browser calls |
+| server/api.ts | Listings, uploads and phone reveal |
+| server/world.ts | Building outlines joined with satellite-measured heights |
+| server/index/, server/seed/ | Height file index, and prepared data for the featured places |
+| scripts/build-height-index.mjs | Rebuilds server/index |
+| scripts/seed-views.ts | Rebuilds server/seed |
+| src/tower/, src/engine/, src/ui/ | The first version, one Worli tower, at `/worli` |
 
-## Use your own building
+## What is real and what is drawn
 
-Change ORIGIN in scripts/build-site.mjs, and the matching coordinates in src/live.ts, src/ui/Dock.tsx and src/engine/Engine.ts. Edit the plan in src/config.ts and src/engine/flat.ts. The raw downloads in data/raw are for this part of Mumbai only and are not kept in version control.
+Real: aerial photos, building outlines, heights (satellite estimates for 2023), terrain, street photos, places nearby, current weather (a model, not a sensor on the building).
+Drawn: walls and windows, shadows, rain, night lights. Aerial photos are not live.
 
-## Licences to respect
+## Before a public launch
 
-- OpenStreetMap: ODbL. Keep the credit in the Data dialog.
-- Google Open Buildings 2.5D Temporal: CC BY 4.0. Sentinel-2 cloudless 2016 by EOX: CC BY 4.0.
-- Open-Meteo: data is CC BY 4.0, but the free API is for non-commercial use. A commercial launch needs their paid plan.
-- Poly Haven models and textures: CC0.
+- There is no login, phone verification or moderation yet. Anyone can post a listing. The key to edit one is kept only in the owner's browser.
+- Esri World Imagery: commercial use needs an Esri account and their terms.
+- Open-Meteo: the free service is for non-commercial use.
+- OpenFreeMap, Photon, Overpass and Panoramax are shared public services. Host your own for real traffic.
+- National borders are hidden because open data differs from the Survey of India's maps. Have the map checked before launch.
+
+## Data and licences
+
+- OpenStreetMap (ODbL), through OpenFreeMap, Photon and Overpass
+- Overture Maps buildings (ODbL)
+- Google Open Buildings 2.5D Temporal (CC BY 4.0)
+- Esri World Imagery (Esri terms), Terrain Tiles on AWS (see its own credits)
+- Panoramax (CC BY-SA 4.0), Wikimedia Commons (licence shown on each photo)
+- Open-Meteo (data CC BY 4.0), Poly Haven (CC0)
+
+Built with MapLibre GL JS, three.js, Photo Sphere Viewer, Spark, PMTiles and React.
