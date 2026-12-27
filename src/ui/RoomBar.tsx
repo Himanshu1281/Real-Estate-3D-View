@@ -1,17 +1,15 @@
-import { ROOMS, type Style } from '../config'
+import { ROOMS } from '../config'
 import { useStore } from '../store'
 
-const STYLES: [Style, string][] = [['empty', 'Empty'], ['warm', 'Warm'], ['mono', 'Mono'], ['dark', 'Dark']]
-export function RoomBar() {
-  const { room, mode, style, set } = useStore()
+export function RoomBar({ onDecorate }: { onDecorate: () => void }) {
+  const { room, mode, tour, set } = useStore()
   return (
-    <div className="rooms panel">
-      <div className="chips" role="group" aria-label="Rooms">
-        {ROOMS.map(r => <button key={r.id} aria-pressed={mode === 'room' && room === r.id} onClick={() => set({ room: r.id, mode: 'room' })}>{r.label}</button>)}
+    <div className="rooms">
+      {mode === 'room' && <button className="tourbtn" aria-pressed={tour} onClick={() => set({ tour: !tour })}>{tour ? 'Stop tour' : 'Home tour'}</button>}
+      <div className="strip" role="group" aria-label="Rooms">
+        {ROOMS.map(r => <button key={r.id} aria-pressed={mode === 'room' && room === r.id} onClick={() => set({ room: r.id, mode: 'room', tour: false })}>{r.label}</button>)}
       </div>
-      <div className="chips styles" role="group" aria-label="Interior">
-        {STYLES.map(([k, t]) => <button key={k} aria-pressed={style === k} onClick={() => set({ style: k })}>{t}</button>)}
-      </div>
+      <button className="phone" onClick={onDecorate}>Decorate</button>
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import type { Style } from '../config'
+import { FLOORS, type Own, type Style } from '../config'
+import { gi, litByGrid } from './gi'
 import { Kit } from './kit'
 import { OUTER } from './tower'
 
@@ -9,9 +10,9 @@ interface Look { c: number; t?: string; k?: number; r?: number; m?: number; n?: 
 type Palette = Partial<Record<S, Look>>
 /** c: tint, t: texture, k: texture repeat per metre, r: roughness, m: metalness, n: bump strength. */
 const BASE: Record<Exclude<S, 'art1' | 'art2' | 'art3'>, Look> = {
-  floor: { c: 0xe9ddc8, t: 'marble_01', k: .42, r: .3, n: .12 }, wall: { c: 0xf0e9dd, t: 'white_plaster_02', k: .5, r: .95, n: .2 }, accent: { c: 0xffffff, t: 'walnut_veneer', k: .7, r: .55 }, ceiling: { c: 0xf8f5ef, r: 1 }, trim: { c: 0xf3eee4, r: .6 },
-  wood: { c: 0xffffff, t: 'walnut_veneer', k: .9, r: .5 }, dark: { c: 0x3a2a20, r: .55 }, sofa: { c: 0xe6dccb, t: 'wool_boucle', k: 2.2, r: 1 }, cushA: { c: 0xb8602f, t: 'rough_linen', k: 3, r: 1 }, cushB: { c: 0x3f5a52, t: 'rough_linen', k: 3, r: 1 },
-  rug: { c: 0xd8c9b0, t: 'poly_wool_herringbone', k: 1.6, r: 1 }, curtain: { c: 0xe9dfcd, t: 'rough_linen', k: 1.4, r: 1 }, sheer: { c: 0xffffff, r: 1 }, linen: { c: 0xf7f2e8, t: 'rough_linen', k: 1.6, r: 1 }, throw: { c: 0xa9582f, t: 'poly_wool_herringbone', k: 2, r: 1 },
+  floor: { c: 0xf0e8dc, t: 'marble_01', k: .42, r: .16, n: .06 }, wall: { c: 0xf3efe8, t: 'white_plaster_02', k: .5, r: .95, n: .12 }, accent: { c: 0xffffff, t: 'walnut_veneer', k: .7, r: .55 }, ceiling: { c: 0xf8f5ef, r: 1 }, trim: { c: 0xf3eee4, r: .6 },
+  wood: { c: 0xffffff, t: 'walnut_veneer', k: .9, r: .5 }, dark: { c: 0x3a2a20, r: .55 }, sofa: { c: 0xd9d2c6, t: 'rough_linen', k: 2.6, r: 1, n: .8 }, cushA: { c: 0xa8663f, t: 'rough_linen', k: 3, r: 1 }, cushB: { c: 0x3f5a52, t: 'rough_linen', k: 3, r: 1 },
+  rug: { c: 0xd8c9b0, t: 'poly_wool_herringbone', k: 1.6, r: 1 }, curtain: { c: 0xe9dfcd, t: 'rough_linen', k: 1.4, r: 1 }, sheer: { c: 0xffffff, r: 1 }, linen: { c: 0xf7f2e8, t: 'rough_linen', k: 1.6, r: 1 }, throw: { c: 0x9c7a5c, t: 'poly_wool_herringbone', k: 2, r: 1 },
   counter: { c: 0x3b3836, r: .22 }, cabinet: { c: 0xe9e1d2, r: .42 }, metal: { c: 0xb08a4f, r: .28, m: 1 }, black: { c: 0x101112, r: .18 }, tile: { c: 0xe8e1d5, t: 'marble_01', k: .55, r: .22 }, deck: { c: 0xa9794f, t: 'wood_floor_deck', k: .5, r: .8 },
   glass: { c: 0xdfeeee, r: .03 }, mirror: { c: 0xdfe4e4, r: .02, m: 1 }, glow: { c: 0xffffff, r: 1 }, white: { c: 0xf7f6f2, r: .16 }, steel: { c: 0xb9bcbd, r: .28, m: .95 },
 }
@@ -19,27 +20,29 @@ const LOOKS: Record<Style, Palette> = {
   empty: { floor: { c: 0xe9ddc8, t: 'marble_01', k: .42, r: .35, n: .12 }, wall: { c: 0xefe8db, t: 'white_plaster_02', k: .5, r: .95, n: .2 }, accent: { c: 0xefe8db, t: 'white_plaster_02', k: .5, r: .95, n: .2 } },
   warm: {},
   mono: { floor: { c: 0xe8e8e8, t: 'large_grey_tiles', k: .45, r: .4, n: .3 }, wall: { c: 0xf1f1ef, t: 'white_plaster_02', k: .5, r: .95, n: .2 }, accent: { c: 0x8f9294, t: 'white_plaster_02', k: .5, r: .9 }, wood: { c: 0x6a6766, t: 'black_oak_veneer', k: .9, r: .5 }, sofa: { c: 0x2b2c2e, t: 'brown_leather', k: 1.4, r: .5 }, cushA: { c: 0xf2f2f0, t: 'rough_linen', k: 3, r: 1 }, cushB: { c: 0x8b8d8f, t: 'rough_linen', k: 3, r: 1 }, rug: { c: 0xb9babb, t: 'poly_wool_herringbone', k: 1.6, r: 1 }, curtain: { c: 0xdededc, t: 'rough_linen', k: 1.4, r: 1 }, throw: { c: 0x4a4c4f, t: 'poly_wool_herringbone', k: 2, r: 1 }, cabinet: { c: 0x36383a, r: .4 }, counter: { c: 0xe9e9e7, r: .2 }, metal: { c: 0x18191a, r: .35, m: .8 } },
-  dark: { floor: { c: 0x9c8b7c, t: 'laminate_floor_02', k: .5, r: .45, n: .5 }, wall: { c: 0x55534f, t: 'white_plaster_02', k: .5, r: .92, n: .3 }, accent: { c: 0x8a7a6c, t: 'black_oak_veneer', k: .7, r: .5 }, ceiling: { c: 0xb9b4ab, r: 1 }, wood: { c: 0xb09a86, t: 'walnut_veneer', k: .9, r: .5 }, sofa: { c: 0x4d4a48, t: 'wool_boucle', k: 2.2, r: 1 }, cushA: { c: 0xd9561f, t: 'rough_linen', k: 3, r: 1 }, cushB: { c: 0xc8c0b4, t: 'rough_linen', k: 3, r: 1 }, rug: { c: 0xc24d1c, t: 'poly_wool_herringbone', k: 1.6, r: 1 }, curtain: { c: 0x6b655d, t: 'rough_linen', k: 1.4, r: 1 }, linen: { c: 0xcfc8bc, t: 'rough_linen', k: 1.6, r: 1 }, throw: { c: 0xb04a1d, t: 'poly_wool_herringbone', k: 2, r: 1 }, cabinet: { c: 0x2a2826, r: .4 }, counter: { c: 0x8d8378, r: .25 }, tile: { c: 0x8c8780, t: 'marble_01', k: .55, r: .25 } },
+  dark: { floor: { c: 0x9c8b7c, t: 'laminate_floor_02', k: .5, r: .45, n: .5 }, wall: { c: 0x55534f, t: 'white_plaster_02', k: .5, r: .92, n: .3 }, accent: { c: 0x8a7a6c, t: 'black_oak_veneer', k: .7, r: .5 }, ceiling: { c: 0xb9b4ab, r: 1 }, wood: { c: 0xb09a86, t: 'walnut_veneer', k: .9, r: .5 }, sofa: { c: 0x4d4a48, t: 'rough_linen', k: 2.6, r: 1, n: .8 }, cushA: { c: 0xd9561f, t: 'rough_linen', k: 3, r: 1 }, cushB: { c: 0xc8c0b4, t: 'rough_linen', k: 3, r: 1 }, rug: { c: 0xc24d1c, t: 'poly_wool_herringbone', k: 1.6, r: 1 }, curtain: { c: 0x6b655d, t: 'rough_linen', k: 1.4, r: 1 }, linen: { c: 0xcfc8bc, t: 'rough_linen', k: 1.6, r: 1 }, throw: { c: 0xb04a1d, t: 'poly_wool_herringbone', k: 2, r: 1 }, cabinet: { c: 0x2a2826, r: .4 }, counter: { c: 0x8d8378, r: .25 }, tile: { c: 0x8c8780, t: 'marble_01', k: .55, r: .25 } },
 }
 export interface Solid { x0: number; x1: number; z0: number; z1: number }
 const CEIL = 2.98
+const zone = (x: number, z: number) => z > 11 ? 'out' : x < 7 ? 'main' : z > 5.5 ? (x < 11.5 ? 'bed2' : 'master') : x > 12.6 ? 'bed3' : z < 4.2 ? 'bath' : 'hall'
+/** Which parts of the flat can be seen from each part, through doors and glass. */
+const SIGHT: Record<string, string[]> = { out: ['out', 'main', 'bed2'], main: ['main', 'out', 'hall', 'bed2', 'bed3'], hall: ['hall', 'main', 'out', 'bed2', 'master', 'bed3', 'bath'], bed2: ['bed2', 'out', 'hall', 'main'], master: ['master', 'hall'], bed3: ['bed3', 'hall', 'main'], bath: ['bath', 'hall', 'bed2'] }
 
 export class Flat {
   group = new THREE.Group()
   ceiling = new THREE.Group()
   furniture = new THREE.Group()
   materials = new Set<THREE.MeshStandardMaterial>()
-  lights: THREE.SpotLight[] = []
   solids: Solid[] = []
   fans: THREE.Object3D[] = []
   /** Rain running down the panes. */
   rain = { uRain: { value: 0 }, uTime: { value: 0 }, uDay: { value: 1 } }
-  private spots: { x: number; y: number; z: number; power: number; angle: number }[] = []
+  spots: { x: number; y: number; z: number; power: number; angle: number }[] = []
   private mats = {} as Record<S, THREE.MeshStandardMaterial>
   private tex = new Map<string, THREE.Texture>()
   private loader = new THREE.TextureLoader()
 
-  constructor(private maxAniso: number, private lite: boolean) {
+  constructor(private maxAniso: number) {
     for (const s of [...Object.keys(BASE), 'art1', 'art2', 'art3'] as S[]) { const m = this.mats[s] = new THREE.MeshStandardMaterial(); this.materials.add(m) }
     const M = this.mats
     Object.assign(M.glass, { transparent: true, opacity: .07, depthWrite: false }); Object.assign(M.sheer, { transparent: true, opacity: .42, side: THREE.DoubleSide, depthWrite: false }); M.curtain.side = THREE.DoubleSide
@@ -79,8 +82,6 @@ export class Flat {
     for (const [x, z] of [[.32, 5.6], [.32, 9.6], [6.6, 6.4], [6.6, 8.2], [6.6, 10], [1.2, 1.4], [2.6, 1.4], [1.2, 3.2], [2.6, 3.2], [8.3, 1.2], [8.3, 3], [11.1, 1.2], [11.1, 3], [8, 4.85], [10, 4.85], [11.8, 4.85]]) c.cyl('glow', x, (z < 4.4 && (x < 3.6 || x > 7)) || (z > 4.2 && z < 5.4 && x > 7) ? CEIL - .012 : CEIL - .172, z, .045, .012)
     this.ceiling.add(c.build(this.mats))
     const spot = (x: number, z: number, power: number, angle = 1.15, y = 2.72) => { this.spots.push({ x, y, z, power, angle }) }
-    // a few real lights are shared out to the lamps nearest the viewer
-    for (let i = 0; i < (this.lite ? 2 : 6); i++) { const l = new THREE.SpotLight(0xffe6ca, 0, 9, 1.15, .9, 1.6); this.lights.push(l); this.group.add(l, l.target) }
     spot(2.4, 8, 26); spot(5, 8, 20); spot(5.3, 2.8, 20); spot(1.9, 2.2, 22); spot(14.2, 8.3, 28); spot(9.2, 8.3, 24); spot(14.8, 2.7, 24); spot(8.3, 2, 14, 1); spot(11.1, 2, 14, 1); spot(9.6, 4.85, 8, .9); spot(4, 12.1, 9, 1.1, 2.9)
   }
   private panes() {
@@ -140,8 +141,7 @@ gl_FragColor=vec4(vec3(.35+.65*hi)*(.06+.62*uDay),a*(.35+.5*hi));}` })
     this.pic(k, 'art1', 'x', 4.47, .95, 2.75, 1.05, 2.15, 1)
     // dining, with a small brass-and-wood pooja shelf beside the entrance
     k.soft('wood', 5.35, .74, 2.95, .98, .045, 1.9, .02); for (const z of [2.35, 3.55]) k.soft('dark', 5.35, .37, z, .55, .72, .07, .02)
-    const chair = (x: number, z: number, ry: number) => { const t = new Kit<S>(); t.soft('sofa', 0, .46, 0, .46, .09, .46, .04).soft('sofa', 0, .74, -.22, .44, .42, .06, .03, 0, -.12); for (const a of [-1, 1]) for (const b of [-1, 1]) t.cyl('dark', a * .18, 0, b * .18, .013, .43, .018, 8); const f = new THREE.Matrix4().makeRotationY(ry).setPosition(x, 0, z); for (const s of t.slots()) k.add(s, t.get(s)!.applyMatrix4(f)) }
-    for (const z of [2.35, 2.95, 3.55]) { chair(4.62, z, Math.PI / 2); chair(6.08, z, -Math.PI / 2) } solid(4.4, 2, 6.35, 3.9)
+    solid(4.4, 2, 6.35, 3.9)
     for (const z of [2.4, 2.95, 3.5]) k.cyl('metal', 5.35, 1.78, z, .1, .16, .035).cyl('black', 5.35, 1.94, z, .003, 1.04, .003, 6).cyl('glow', 5.35, 1.77, z, .07, .012)
     k.box('wood', 6.55, .55, .35, 6.93, .6, 1.35).box('wood', 6.9, .6, .35, 6.93, 1.9, 1.35).box('wood', 6.55, 1.88, .35, 6.93, 1.92, 1.35).box('metal', 6.885, .85, .6, 6.9, 1.65, 1.1).box('glow', 6.6, 1.865, .4, 6.63, 1.878, 1.3); solid(6.5, .3, 7, 1.4)
     this.pic(k, 'art2', 'z', 3.67, .75, 1.75, 1.05, 2.05, 1)
@@ -149,7 +149,7 @@ gl_FragColor=vec4(vec3(.35+.65*hi)*(.06+.62*uDay),a*(.35+.5*hi));}` })
     bed(14.6, 5.6, 0); solid(13.1, 5.5, 16.1, 7.8); k.soft('rug', 14.6, .022, 8, 3, .02, 1.6, .01).soft('sofa', 14.6, .24, 8.25, 1.35, .4, .42, .06)
     const robe = (x0: number, z0: number, x1: number, z1: number, ax: 'x' | 'z', face: number) => { k.box('cabinet', x0, 0, z0, x1, 2.6, z1); const n = Math.round((ax === 'x' ? x1 - x0 : z1 - z0) / .6); for (let i = 1; i < n; i++) { const c = (ax === 'x' ? x0 + (x1 - x0) * i / n : z0 + (z1 - z0) * i / n); ax === 'x' ? k.box('dark', c, .06, face - .002, c + .006, 2.56, face + .002).box('metal', c - .05, .95, face - .012, c - .035, 1.4, face + .012) : k.box('dark', face - .002, .06, c, face + .002, 2.56, c + .006).box('metal', face - .012, .95, c - .05, face + .012, 1.4, c - .035) } solid(x0, z0, x1, z1) }
     robe(11.57, 7.9, 12.15, 10.6, 'z', 12.15); drape('curtain', 'x', 10.86, 11.65, 12.2, .03, 2.8); drape('curtain', 'x', 10.86, 16.3, 16.9, .03, 2.8); this.pic(k, 'art3', 'z', 16.93, 5.9, 6.9, 1.1, 2, -1)
-    bed(11.43, 8.35, -Math.PI / 2, 1.6); solid(9.1, 7.2, 11.5, 9.5); robe(8.9, 5.57, 11.4, 6.15, 'x', 6.15); k.soft('wood', 7.36, .75, 9.4, .58, .04, 1.4, .01); for (const z of [8.75, 10.05]) k.box('dark', 7.1, 0, z, 7.62, .73, z + .03); solid(7, 8.7, 7.7, 10.1); chair(7.95, 9.4, -Math.PI / 2)
+    bed(11.43, 8.35, -Math.PI / 2, 1.6); solid(9.1, 7.2, 11.5, 9.5); robe(8.9, 5.57, 11.4, 6.15, 'x', 6.15); k.soft('wood', 7.36, .75, 9.4, .58, .04, 1.4, .01); for (const z of [8.75, 10.05]) k.box('dark', 7.1, 0, z, 7.62, .73, z + .03); solid(7, 8.7, 7.7, 10.1);
     drape('curtain', 'x', 10.86, 7.1, 7.75, .03, 2.8); drape('curtain', 'x', 10.86, 10.85, 11.4, .03, 2.8); this.pic(k, 'art2', 'z', 7.07, 9, 9.8, 1.2, 2, 1)
     bed(14.75, .1, 0, 1.6); solid(13.4, 0, 16.1, 2.3); robe(14.1, 4.86, 16.9, 5.43, 'x', 4.86); drape('curtain', 'z', 16.88, .5, 1.02, .03, 2.75); drape('curtain', 'z', 16.88, 4, 4.5, .03, 2.75); this.pic(k, 'art1', 'z', 12.67, 1.4, 2.6, 1.1, 1.95, 1)
     this.furniture.add(k.build(this.mats))
@@ -160,13 +160,15 @@ gl_FragColor=vec4(vec3(.35+.65*hi)*(.06+.62*uDay),a*(.35+.5*hi));}` })
   }
 
   /** Poly Haven models (CC0) for the pieces that benefit most from real scans. */
-  async loadModels() {
-    const L = new GLTFLoader(), get = (id: string) => L.loadAsync(`/models/${id}/${id}.gltf`).then(g => g.scene)
-    const put = (o: THREE.Object3D, x: number, y: number, z: number, ry = 0, s = 1) => { const c = o.clone(); c.position.set(x, y, z); c.rotation.y = ry; c.scale.setScalar(s); this.furniture.add(c); return c }
+  async loadModels(get = (id: string): Promise<THREE.Object3D> => new GLTFLoader().loadAsync(`/models/${id}/${id}.gltf`).then(g => g.scene)) {
+    const put = (o: THREE.Object3D, x: number, y: number, z: number, ry = 0, s = 1) => { const c = o.clone(); c.position.set(x, y, z); c.rotation.y = ry; c.scale.setScalar(s); c.userData.zone = zone(x, z); this.furniture.add(c); return c }
     const items: [string, (o: THREE.Object3D) => void][] = [
       ['modern_wooden_cabinet', o => { put(o, 6.62, 0, 8.22, -Math.PI / 2, .82) }], ['coffee_table_round_01', o => { put(o, 3.3, .03, 7.75, 0, .8) }], ['mid_century_lounge_chair', o => { put(o, 4.7, .02, 10.1, -2.5, .82); this.solids.push({ x0: 4.3, x1: 5.1, z0: 9.7, z1: 10.5 }) }],
-      ['modern_arm_chair_01', o => { put(o, 15.9, .02, 9.9, -2.3, .85) }], ['potted_plant_01', o => { put(o, 6.35, 0, 10.3, .4, 1) }], ['potted_plant_02', o => { put(o, .55, .1, 10.55, 1); put(o, .3, .1, 12.7, .3, .85) }],
-      ['potted_plant_04', o => { put(o, 7.3, .77, 8.95, 0, .8); put(o, 10.9, 0, 12.7, 2, 2.6); put(o, 16.5, 0, 6.3, .4, 2.6); put(o, .3, .9, 3.9, 1) }], ['ceramic_vase_01', o => { put(o, 6.6, .56, 7.55, 0, .8); put(o, 5.35, .765, 2.95, 0, .65) }], ['brass_vase_01', o => { put(o, 6.72, .6, .55, 0, .5); put(o, 6.72, .6, 1.15, 0, .5) }],
+      ['modern_arm_chair_01', o => { put(o, 15.9, .02, 9.9, -2.3, .85) }], ['potted_plant_01', o => { put(o, 6.35, 0, 10.3, .4, 1) }], ['potted_plant_02', o => { put(o, .3, .1, 12.7, .3, .85) }],
+      ['potted_plant_04', o => { put(o, 10.9, 0, 12.7, 2, 2.6); put(o, 16.5, 0, 6.3, .4, 2.6); put(o, .55, 0, 10.6, 1, 2.8); put(o, .3, .9, 3.9, 1) }], ['ceramic_vase_01', o => { put(o, 6.6, .56, 7.55, 0, .8); put(o, 5.35, .765, 2.75, 0, .75) }], ['brass_vase_01', o => { put(o, 6.72, .6, .5, 0, .5) }], ['brass_diya_lantern', o => { put(o, 6.72, 1.42, 1.15, 0, 1) }], ['brass_pot_01', o => { put(o, 1.68, .933, .26, 0, .62) }],
+      ['dining_chair_02', o => { for (const z of [2.3, 2.95, 3.6]) { put(o, 4.66, 0, z, Math.PI / 2); put(o, 6.04, 0, z, -Math.PI / 2) } put(o, 7.98, 0, 9.4, -Math.PI / 2) }], ['side_table_01', o => { put(o, 5.42, 0, 10.42, .2); put(o, .42, 0, 10.1, Math.PI / 2, .9) }],
+      ['wall_clock', o => { put(o, 3.665, 1.85, 2.4, Math.PI / 2, 1.15) }], ['tea_set_01', o => { put(o, 5.35, .765, 3.45, Math.PI / 2, .8) }], ['wooden_bowl_01', o => { put(o, 3.05, .42, 8.02, .4, .9); put(o, .3, .9, 1.25, 0, 1) }], ['wooden_cutting_board', o => { put(o, 2.35, .9, .34, .1, 1) }],
+      ['calathea_orbifolia_01', o => { const c = o.getObjectByName('calathea_orbifolia_01_a'); if (c) { const p = new THREE.Group(); c.position.set(0, 0, 0); p.add(c); put(p, 5.42, .55, 10.42, .6, .75) } }], ['wooden_display_shelves_01', o => { put(o, 12.88, 0, 3.55, 0, 1) }], ['ceramic_vase_03', o => { put(o, 12.88, 1.2, 3.55); put(o, 7.32, .77, 8.55, 0, .6) }],
       ['carved_wooden_elephant', o => { put(o, 3.45, .42, 7.6, .8, 1.6); put(o, 6.72, .6, .85, -Math.PI / 2, 2.2) }], ['desk_lamp_arm_01', o => { put(o, 7.3, .85, 9.85, 1.2, .7) }], ['standing_picture_frame_01', o => { put(o, 6.6, .56, 9, Math.PI, 1) }], ['outdoor_table_chair_set_01', o => { put(o, 7.6, 0, 12.2, Math.PI / 2, 1) }],
       ['ceiling_fan', o => { for (const [x, z] of [[3.5, 7.9], [14.2, 8.4], [9.2, 8.3], [14.8, 2.8]]) { const f = put(o, x, 2.98, z); f.getObjectByName('ceiling_fan_blades') && this.fans.push(f.getObjectByName('ceiling_fan_blades')!); this.furniture.remove(f); this.ceiling.add(f) } }],
     ]
@@ -174,6 +176,7 @@ gl_FragColor=vec4(vec3(.35+.65*hi)*(.06+.62*uDay),a*(.35+.5*hi));}` })
       try { const o = await get(id); o.traverse(q => { const m = q as THREE.Mesh; if (m.isMesh) { m.castShadow = m.receiveShadow = true; for (const t of Array.isArray(m.material) ? m.material : [m.material]) this.materials.add(t as THREE.MeshStandardMaterial) } }); fn(o) }
       catch (e) { console.warn(`Model ${id} did not load`, e) }
     }))
+    this.solids.push({ x0: 12.6, x1: 13.1, z0: 3, z1: 4.1 }); for (const m of this.materials) if (m !== this.mats.glow && m !== this.mats.glass && m !== this.mats.mirror) litByGrid(m)
   }
 
   /** Keeps a scan's grain but levels its brightness, so each style's tint decides the colour. */
@@ -187,21 +190,24 @@ gl_FragColor=vec4(vec3(.35+.65*hi)*(.06+.62*uDay),a*(.35+.5*hi));}` })
   }
   private texture(name: string, k: number, srgb: boolean) {
     const key = `${name}@${k}`; let t = this.tex.get(key)
-    if (!t) { if (srgb && !/veneer|laminate/.test(name)) { t = new THREE.Texture(); this.levelled(name, t) } else t = this.loader.load(`/tex/${name}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.setScalar(k); t.anisotropy = this.maxAniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; this.tex.set(key, t) } return t
+    if (!t) { if (srgb && !/veneer|laminate|parquet|terrazzo/.test(name)) { t = new THREE.Texture(); this.levelled(name, t) } else t = this.loader.load(`/tex/${name}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.setScalar(k); t.anisotropy = this.maxAniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; this.tex.set(key, t) } return t
   }
-  setStyle(style: Style) {
+  setStyle(style: Style, own: Own = {}) {
+    const mine: Palette = { ...(own.wall && { wall: { c: own.wall, t: 'white_plaster_02', k: .5, r: .95, n: .12 } }), ...(own.floor && { floor: FLOORS[own.floor].look }), ...(own.sofa && { sofa: { c: own.sofa, t: 'rough_linen', k: 2.6, r: 1, n: .8 } }), ...(own.curtain && { curtain: { c: own.curtain, t: 'rough_linen', k: 1.4, r: 1 } }) }
     for (const [s, base] of Object.entries(BASE) as [keyof typeof BASE, Look][]) {
-      const l = LOOKS[style][s] ?? base, m = this.mats[s], had = !!m.map
+      const l = mine[s] ?? LOOKS[style][s] ?? base, m = this.mats[s], had = !!m.map
       m.color.set(l.c); m.roughness = l.r ?? 1; m.metalness = l.m ?? 0; m.map = l.t ? this.texture(`${l.t}_c`, l.k!, true) : null; m.normalMap = l.t ? this.texture(`${l.t}_n`, l.k!, false) : null; m.normalScale.setScalar(l.n ?? .7); if (had !== !!m.map) m.needsUpdate = true
     }
     this.furniture.visible = style !== 'empty'
   }
   /** on: 0 to 1, how far the lamps are turned up. */
-  setLamps(on: number, x: number, z: number) {
-    const near = [...this.spots].sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))
-    this.lights.forEach((l, i) => { const s = near[i]; l.visible = on > .01; l.position.set(s.x, s.y, s.z); l.target.position.set(s.x, 0, s.z); l.target.updateMatrixWorld(); l.angle = s.angle; l.intensity = s.power * on * .42 })
-    this.mats.glow.emissiveIntensity = .25 + on * 1.7 }
+  setLamps(on: number) { gi.uGiLamp.value.set(1, .8, .58).multiplyScalar(on * 1.25); this.mats.glow.emissiveIntensity = .2 + on * 2.2 }
   boost(k: number) { for (const m of this.materials) m.envMapIntensity = k }
+  /** Shows only the pieces that can be seen from where the visitor stands. Pass null for everything. */
+  cull(x: number, z: number, all: boolean) {
+    const seen = (id: string) => all || SIGHT[zone(x, z)].includes(id)
+    for (const o of [...this.furniture.children, ...this.fans.map(f => { let p = f; while (p.parent && p.parent !== this.ceiling) p = p.parent; return p })]) if (o.userData.zone) o.visible = seen(o.userData.zone)
+  }
   setProbe(env: THREE.Texture, k: number) { for (const m of this.materials) { if (!m.envMap) m.needsUpdate = true; m.envMap = env; m.envMapIntensity = k } }
 }
 

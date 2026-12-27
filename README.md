@@ -1,6 +1,6 @@
 # Asli Ghar
 
-A property site for India on a real map. Search an area, open a real building, stand on any floor and look out, in any weather or at any hour. Owners list homes with ordinary photos, 360° photos or a 3D scan. React and TypeScript.
+Walk through a flat in 3D before it is yours. Pick a floor, enter the flat, go room to room, change walls, floor, sofa and curtains, and look out from the balcony at the real surroundings in any weather or at any hour. A property search on a map of India is at `/map`. React and TypeScript.
 
 ## Run
 
@@ -8,6 +8,7 @@ A property site for India on a real map. Search an area, open a real building, s
 npm install
 npm run dev      # http://localhost:5180, site and API together
 npm run build    # type-check and build into dist/
+npm run light    # recalculates the flat's light; run after moving walls or furniture
 npm start        # serves dist/ and the API on port 8080 (set PORT to change)
 ```
 
@@ -17,7 +18,12 @@ Needs Node 24. Listings are kept in `server/data/` (a SQLite file and the upload
 
 | Path | What it does |
 | --- | --- |
-| src/world/ | The site: map, search, listings, floor view, weather, tours |
+| src/engine/flat.ts | The flat: walls, furniture, finishes |
+| src/engine/route.ts | Walking from room to room through the doors |
+| src/engine/gi.ts, scripts/bake-light.mjs | Bounced light, calculated ahead into public/data/light.bin |
+| src/engine/photo.ts | Aerial photo on the ground and roofs |
+| src/ui/ | Start screen, rooms, decorate, weather |
+| src/world/ | The map site at `/map`: map, search, listings, floor view, weather, tours |
 | src/world/BuildingLayer.ts | Draws the buildings, their shadows and windows |
 | src/world/sources.ts | Every outside data service the browser calls |
 | server/api.ts | Listings, uploads and phone reveal |
@@ -25,12 +31,12 @@ Needs Node 24. Listings are kept in `server/data/` (a SQLite file and the upload
 | server/index/, server/seed/ | Height file index, and prepared data for the featured places |
 | scripts/build-height-index.mjs | Rebuilds server/index |
 | scripts/seed-views.ts | Rebuilds server/seed |
-| src/tower/, src/engine/, src/ui/ | The first version, one Worli tower, at `/worli` |
 
 ## What is real and what is drawn
 
 Real: aerial photos, building outlines, heights (satellite estimates for 2023), terrain, street photos, places nearby, current weather (a model, not a sensor on the building).
-Drawn: walls and windows, shadows, rain, night lights. Aerial photos are not live.
+The flat is an example, not a real project. Its chairs, plants and small items are scanned models; its walls, sofa, beds and kitchen are drawn.
+Drawn outside: walls and windows, shadows, rain, night lights. Aerial photos are not live.
 
 ## Before a public launch
 

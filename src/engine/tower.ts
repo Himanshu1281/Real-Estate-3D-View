@@ -24,7 +24,7 @@ export class Tower {
     this.group.position.y = baseY; this.group.rotation.y = TOWER.rotation
     const M: Record<S, THREE.MeshStandardMaterial> = {
       wall: new THREE.MeshStandardMaterial({ color: 0xe6dfd2, roughness: .85 }), slab: new THREE.MeshStandardMaterial({ color: 0xf4f0e8, roughness: .8 }), bronze: new THREE.MeshStandardMaterial({ color: 0x5b4634, roughness: .42, metalness: .65 }),
-      glass: new THREE.MeshStandardMaterial({ color: 0x1c2a30, roughness: .06, metalness: .55 }), rail: new THREE.MeshStandardMaterial({ color: 0xa9c4c4, roughness: .05, transparent: true, opacity: .2, depthWrite: false }),
+      glass: new THREE.MeshStandardMaterial({ color: 0x1c2a30, roughness: .06, metalness: .55 }), rail: new THREE.MeshStandardMaterial({ color: 0xa9c4c4, roughness: .12, envMapIntensity: .35, transparent: true, opacity: .09, depthWrite: false }),
       timber: new THREE.MeshStandardMaterial({ color: 0x8a5d3b, roughness: .7 }), stone: new THREE.MeshStandardMaterial({ color: 0xb9aa94, roughness: .85 }), green: new THREE.MeshStandardMaterial({ color: 0x46622f, roughness: 1 }),
       pool: new THREE.MeshStandardMaterial({ color: 0x2c98a8, roughness: .04, metalness: .1 }), white: new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: .8 }), cushion: new THREE.MeshStandardMaterial({ color: 0xd9cbb2, roughness: 1 }),
     }

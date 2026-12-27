@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { tileX, tileY } from './BuildingLayer'
-import { DealSwitch, SAMPLE, Search, Wants } from './Panels'
+import { DealSwitch, Search, Wants } from './Panels'
 import { aerial } from './sources'
 import { useWorld } from './store'
 import type { Place } from './types'
@@ -29,7 +29,7 @@ export function Hero({ world }: { world: World }) {
       </div>
       <h2>See the view from a real floor</h2>
       <ul className="w-views">{VIEWS.map(([name, city, lat, lon, facing]) => <li key={name}><button onClick={() => void world.show(name, lat, lon, facing)}><img src={picture(lat, lon)} alt="" /><span><b>{name}</b>{city}</span></button></li>)}</ul>
-      <p className="w-more">Own a home? <button onClick={() => set({ panel: 'post' })}>List it free</button>, or <button onClick={() => set({ tour: SAMPLE })}>see an example room tour</button>.</p>
+      <p className="w-more">Own a home? <button onClick={() => set({ panel: 'post' })}>List it free</button>, or <a href="/">walk through an example flat</a>.</p>
     </section>
   )
 }

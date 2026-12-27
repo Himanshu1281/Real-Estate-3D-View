@@ -1,18 +1,21 @@
+import { ROOM } from '../config'
 import { useStore } from '../store'
 
-export function TopBar({ onSources }: { onSources: () => void }) {
-  const { mode, floor, labels, sound, set } = useStore()
-  const back = mode === 'room' ? { to: 'plan' as const, text: 'Whole flat' } : { to: 'tower' as const, text: 'Whole tower' }
+export type Panel = 'decorate' | 'weather' | 'outlook'
+export function TopBar({ panel, onPanel }: { panel: Panel | null; onPanel: (p: Panel) => void }) {
+  const { mode, floor, room, live, set } = useStore(), inside = mode === 'plan' || mode === 'room'
   return (
     <header className="top">
-      <div className="brand"><h1>Worli Point</h1>{mode === 'tower' && <p>Pick a floor and step inside</p>}</div>
+      <div className="where">
+        {mode === 'tower' ? <h1>Asli Ghar</h1> : <>
+          <button className="back" onClick={() => set({ mode: mode === 'room' ? 'plan' : 'tower', tour: false })}>{mode === 'room' ? 'Floor plan' : 'Building'}</button>
+          <p><b>{mode === 'room' ? ROOM[room].label : mode === 'roof' ? 'Sky deck' : 'Your flat'}</b>{mode !== 'roof' && `Floor ${floor}`}</p>
+        </>}
+      </div>
       <nav>
-        {mode !== 'tower' && <button className="btn strong" onClick={() => set({ mode: back.to })}>← {back.text}</button>}
-        {mode !== 'roof' && <button className="btn" onClick={() => set({ mode: 'roof' })}>Sky deck</button>}
-        {mode === 'roof' && <button className="btn" onClick={() => set({ mode: 'room', room: 'balcony' })}>Floor {floor} balcony</button>}
-        <button className="btn" aria-pressed={labels} onClick={() => set({ labels: !labels })}>Labels</button>
-        <button className="btn" aria-pressed={sound} onClick={() => set({ sound: !sound })}>Sound</button>
-        <button className="btn" onClick={onSources}>Data</button>
+        {inside && <button aria-pressed={panel === 'decorate'} onClick={() => onPanel('decorate')}>Decorate</button>}
+        <button aria-pressed={panel === 'weather'} onClick={() => onPanel('weather')}>{live ? `${Math.round(live.temp)}° ` : ''}Weather</button>
+        <button aria-pressed={panel === 'outlook'} onClick={() => onPanel('outlook')}>{mode === 'tower' ? 'About' : 'In view'}</button>
       </nav>
     </header>
   )

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { Photo } from './photo'
 import { SKY_GLSL, type Atmosphere } from './atmosphere'
 
 /* Frame: x is metres east of the tower, y (map) is metres north, so three.js z = -y. */
@@ -32,6 +33,7 @@ export class City {
   private dist = { w: 0, h: 0, d: new Float32Array(0) }
   private cars!: { mesh: THREE.InstancedMesh; lights: THREE.Points; list: { path: Path; s: number; v: number; lane: number }[] }
   private lampMats: THREE.ShaderMaterial[] = []
+  photo!: Photo
   private constructor(public site: Site, private near: MaskInfo, private land: Uint8Array, private farInfo: MaskInfo, private landFar: Uint8Array, private atmo: Atmosphere, private lite: boolean) {}
 
   static async load(atmo: Atmosphere, lite: boolean, progress: (s: string) => void): Promise<City> {
@@ -42,6 +44,7 @@ export class City {
       fetch('/data/site.json').then(r => r.json()) as Promise<Site>, fetch('/data/masks.json').then(r => r.json()), bin('land.bin'), bin('land-far.bin'), bin('buildings.bin'), img('s2-near.jpg'), img('s2-far.jpg'),
     ])
     const c = new City(site, masks.near, new Uint8Array(land), masks.far, new Uint8Array(landFar), atmo, lite)
+    c.photo = new Photo(site.origin, site.box, lite)
     const breathe = () => new Promise(r => setTimeout(r, 0))
     c.buildDistance(); progress('Laying out streets and shoreline'); await breathe()
     c.buildGround(s2, s2far); await breathe()
@@ -120,17 +123,17 @@ export class City {
     const wide = this.paint(b.x0, b.y0, b.x1, b.y1, .4, false, s2), close = this.paint(-NEAR, -NEAR, NEAR, NEAR, 4096 / (NEAR * 2), true, s2), glow = this.glowTexture()
     const mat = new THREE.MeshStandardMaterial({ roughness: .95, envMapIntensity: .8 })
     mat.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { tWide: { value: wide }, tClose: { value: close }, tGlow: { value: glow }, tMask: { value: this.maskNear }, uBox: { value: new THREE.Vector4(b.x0, b.y0, b.x1, b.y1) }, uNight: this.night, uWet: this.wet })
+      Object.assign(s.uniforms, { tWide: { value: wide }, tClose: { value: close }, tGlow: { value: glow }, tMask: { value: this.maskNear }, uBox: { value: new THREE.Vector4(b.x0, b.y0, b.x1, b.y1) }, uNight: this.night, uWet: this.wet }, this.photo.uniforms)
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvM=vec2(position.x,-position.z);')
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec2 vM;uniform sampler2D tWide,tClose,tGlow,tMask;uniform vec4 uBox;uniform float uNight,uWet;float shore;`)
+varying vec2 vM;uniform sampler2D tWide,tClose,tGlow,tMask;uniform vec4 uBox;uniform float uNight,uWet;float shore;${Photo.glsl}`)
         .replace('#include <map_fragment>', `vec2 uv0=(vM-uBox.xy)/(uBox.zw-uBox.xy);shore=texture2D(tMask,uv0).r;if(shore<.5)discard;
 vec3 g=texture2D(tWide,uv0).rgb;vec2 q=vM/${(NEAR * 2).toFixed(1)}+.5;float e=max(abs(q.x-.5),abs(q.y-.5));if(e<.5)g=mix(texture2D(tClose,q).rgb,g,smoothstep(.44,.5,e));
-g=mix(vec3(.16,.14,.12),g,smoothstep(.5,.85,shore));diffuseColor.rgb=g*mix(1.,.58,uWet);`)
+vec4 ph=photo(vM);g=mix(g,ph.rgb*1.2,ph.a);g=mix(vec3(.16,.14,.12),g,smoothstep(.5,.85,shore));diffuseColor.rgb=g*mix(1.,.58,uWet);`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.28,uWet*.85);')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=texture2D(tGlow,uv0).rgb*(g*1.6+.05)*uNight*1.1*(1.+uWet*.5);')
     }
-    const st = 25, w = Math.round((b.x1 - b.x0) / st), h = Math.round((b.y1 - b.y0) / st), geo = new THREE.PlaneGeometry(b.x1 - b.x0, b.y1 - b.y0, w, h); geo.rotateX(-Math.PI / 2); geo.translate((b.x0 + b.x1) / 2, 0, -(b.y0 + b.y1) / 2)
+    const st = this.lite ? 50 : 25, w = Math.round((b.x1 - b.x0) / st), h = Math.round((b.y1 - b.y0) / st), geo = new THREE.PlaneGeometry(b.x1 - b.x0, b.y1 - b.y0, w, h); geo.rotateX(-Math.PI / 2); geo.translate((b.x0 + b.x1) / 2, 0, -(b.y0 + b.y1) / 2)
     const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, this.ground(p.getX(i), -p.getZ(i))); geo.computeVertexNormals()
     const g = new THREE.Mesh(geo, mat); g.receiveShadow = true; this.group.add(g)
 
@@ -187,7 +190,7 @@ g=mix(vec3(.16,.14,.12),g,smoothstep(.5,.85,shore));diffuseColor.rgb=g*mix(1.,.5
       const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; this.group.add(m)
     }
     // rooftop water tanks, on nearly every Mumbai building
-    const tg = new THREE.CylinderGeometry(.95, 1, 1.9, 10); tg.translate(0, 1.5, 0); const tm = new THREE.InstancedMesh(tg, new THREE.MeshStandardMaterial({ roughness: .7 }), tanks.length / 3), M = new THREE.Matrix4(), col = new THREE.Color()
+    const tg = new THREE.CylinderGeometry(.95, 1, 1.9, this.lite ? 5 : 10); tg.translate(0, 1.5, 0); const tm = new THREE.InstancedMesh(tg, new THREE.MeshStandardMaterial({ roughness: .7 }), tanks.length / 3), M = new THREE.Matrix4(), col = new THREE.Color()
     for (let i = 0; i < tanks.length / 3; i++) { tm.setMatrixAt(i, M.makeTranslation(tanks[i * 3], tanks[i * 3 + 1], -tanks[i * 3 + 2])); tm.setColorAt(i, col.set(i % 4 === 0 ? 0xd8d4c8 : 0x1c1c1e)) }
     this.group.add(tm)
     this.points(beacons, i => [1, .08, .04, 9 + (i % 3)], true)
@@ -195,10 +198,10 @@ g=mix(vec3(.16,.14,.12),g,smoothstep(.5,.85,shore));diffuseColor.rgb=g*mix(1.,.5
   private facade() {
     const m = new THREE.MeshStandardMaterial({ roughness: .85, envMapIntensity: .85 })
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { uNight: this.night, uWet: this.wet, uAwake: this.awake })
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aF;varying vec4 vF;varying float vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=aF;vUp=normal.y;')
+      Object.assign(s.uniforms, { uNight: this.night, uWet: this.wet, uAwake: this.awake }, this.photo.uniforms)
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aF;varying vec4 vF;varying float vUp;varying vec2 vM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=aF;vUp=normal.y;vM=vec2(position.x,-position.z);')
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec4 vF;varying float vUp;uniform float uNight,uWet,uAwake;float gWin,gLit;
+varying vec4 vF;varying float vUp;varying vec2 vM;uniform float uNight,uWet,uAwake;float gWin,gLit;${Photo.glsl}
 float hh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float nn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}
 float band(float x,float a,float b,float w){return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x));}`)
@@ -210,7 +213,7 @@ if(H>45.)wall=mix(wall,vec3(.74,.73,.71),.72);wall*=.72+.28*bb;
 if(vUp>.5){
   float r=hh(vec2(sd*53.,1.7));vec3 roof=mix(vec3(.42,.40,.37),vec3(.56,.53,.48),r);
   if(H<9.5&&kind<1.5)roof=r<.12?vec3(.12,.25,.38):r<.5?vec3(.40,.39,.37):r<.75?vec3(.34,.22,.16):vec3(.48,.46,.43);
-  diffuseColor.rgb=roof*(.75+.35*nn(vF.xy*.35))*mix(1.,.6,uWet);
+  roof*=.75+.35*nn(vF.xy*.35);vec4 ph=photo(vM);diffuseColor.rgb=mix(roof,ph.rgb*1.25,ph.a)*mix(1.,.6,uWet);
 }else{
   bool glass=kind>2.5||(H>70.&&bb>.62);float fh=3.3,bw=glass?1.6:2.6+1.6*a;
   vec2 g=vec2(vF.x/bw,vF.y/fh),c=floor(g),f=fract(g),w=fwidth(g)*.75;float far=smoothstep(.35,.9,max(w.x,w.y));
@@ -221,6 +224,9 @@ if(vUp>.5){
   vec3 col=wall*(1.-.42*stain*(H<60.?1.:.35));col*=1.-.16*slab;
   if(!glass&&bb<.45)col=mix(col,col*.62,band(fract(g.x*.25),.0,.26,w.x)*(1.-far));
   vec3 pane=glass?vec3(.055,.085,.10):vec3(.045,.05,.055);
+  if(!glass){float inset=win*(1.-far);pane=mix(pane,vec3(.012),inset*max(smoothstep(.66,.8,f.y),smoothstep(.3,.2,f.x)));pane+=vec3(.05,.07,.08)*inset*smoothstep(.62,.3,f.y);
+    float ledge=band(f.x,.14,.86,w.x)*band(f.y,.80,.87,w.y)*(1.-far);col=mix(col,wall*1.12,ledge);col*=1.-.38*band(f.x,.14,.86,w.x)*band(f.y,.2,.29,w.y)*(1.-far);
+    float ac=step(.66,hh(c+sd*13.))*band(f.x,.32,.66,w.x)*band(f.y,.08,.24,w.y)*(1.-far)*step(1.,c.y);col=mix(col,vec3(.62,.61,.58)*(.8+.2*step(.5,fract(f.x*22.))),ac);}
   diffuseColor.rgb=mix(col,pane,win)*mix(1.,.72,uWet*(1.-win));gWin=win;
   float id=hh(c+sd*77.),on=step(id,uAwake);gLit=mix(win*on,mean*uAwake*.62,far)*(.45+.9*hh(c*1.7+sd*9.));
   vec3 lamp=mix(vec3(1.,.66,.34),vec3(.86,.93,1.),step(.68,hh(c+sd*31.)));
@@ -321,11 +327,11 @@ if(vUp>.5){
     const cv = document.createElement('canvas'); cv.width = s2.width; cv.height = s2.height; const c = cv.getContext('2d', { willReadFrequently: true })!; c.drawImage(s2, 0, 0); const d = c.getImageData(0, 0, cv.width, cv.height).data, px = (b.x1 - b.x0) / cv.width, py = (b.y1 - b.y0) / cv.height
     for (let j = 0; j < cv.height; j += 2) for (let i = 0; i < cv.width; i += 2) {
       const k = (j * cv.width + i) * 4, R = d[k], G = d[k + 1], B = d[k + 2], green = (G - R) / (G + R + 1) + (G - B) / (G + B + 1) * .5; if (green < .045 || G > 118) continue
-      const x = b.x0 + (i + r() * 2) * px, y = b.y1 - (j + r() * 2) * py, D = Math.hypot(x, y); if (r() > Math.min(1, green * 7) * (D < 1500 ? 1 : D < 3000 ? .55 : .28)) continue
+      const x = b.x0 + (i + r() * 2) * px, y = b.y1 - (j + r() * 2) * py, D = Math.hypot(x, y); if (this.lite && D > 2600 && (i + j) % 3) continue; if (r() > Math.min(1, green * 7) * (D < 1500 ? 1 : D < 3000 ? .55 : .28)) continue
       if (free(x, y) && !road.has(`${Math.round(x / 6)},${Math.round(y / 6)}`)) spots.push(x, y)
     }
     const crown = (detail: number, blobs: number[][]) => mergeGeometries(blobs.map(([x, y, z, q]) => { let g: THREE.BufferGeometry = new THREE.IcosahedronGeometry(q, detail); g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const f = .8 + r() * .42; p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * .82, p.getZ(i) * f) } g.translate(x, y, z); g.computeVertexNormals(); return g }))
-    const rich = crown(1, [[0, 6.6, 0, 2.7], [1.9, 5.6, .7, 2], [-1.6, 5.8, 1.2, 2.1], [.3, 5.4, -1.9, 2]]), plain = crown(this.lite ? 0 : 1, [[0, 6, 0, 3.4]]), trunk = new THREE.CylinderGeometry(.16, .3, 5, 6); trunk.translate(0, 2.5, 0)
+    const rich = crown(this.lite ? 0 : 1, [[0, 6.6, 0, 2.7], [1.9, 5.6, .7, 2], [-1.6, 5.8, 1.2, 2.1], [.3, 5.4, -1.9, 2]]), plain = crown(this.lite ? 0 : 1, [[0, 6, 0, 3.4]]), trunk = new THREE.CylinderGeometry(.16, .3, 5, 6); trunk.translate(0, 2.5, 0)
     const leaf = new THREE.MeshStandardMaterial({ roughness: .9, envMapIntensity: .7 }); leaf.onBeforeCompile = q => {
       Object.assign(q.uniforms, { uTime: this.time, uNight: this.night })
       q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;uniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=position;transformed.x+=sin(uTime*1.7+instanceMatrix[3].x)*.012*position.y;')
