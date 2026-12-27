@@ -1,0 +1,26 @@
+import { useEffect, useRef, useState } from 'react'
+import type { Site } from '../engine/city'
+
+export function Sources({ onClose }: { onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null), [site, setSite] = useState<Site | null>(null)
+  useEffect(() => { ref.current?.showModal(); fetch('/data/site.json').then(r => r.json()).then(setSite, () => {}) }, [])
+  const n = (v: number) => v.toLocaleString('en-IN')
+  return (
+    <dialog ref={ref} onClose={onClose} onClick={e => { if (e.target === ref.current) ref.current?.close() }}>
+      <button className="close" aria-label="Close" onClick={() => ref.current?.close()}>×</button>
+      <h2>What is real here</h2>
+      <p>The tower and its flats are a demonstration, not a project for sale. They stand on a real construction plot in Worli. Everything around them comes from open data.</p>
+      <h3>From open data</h3>
+      <ul>
+        <li><b>Buildings, roads, parks and coastline:</b> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>, ODbL{site && <>, {n(site.stats.total)} buildings, copied {site.osm.slice(0, 10)}</>}.</li>
+        <li><b>Building heights:</b> {site ? <>{n(site.stats.tagged + site.stats.levels)} from OpenStreetMap, {n(site.stats.measured)} measured from satellite in <a href="https://sites.research.google/gr/open-buildings/temporal/" target="_blank" rel="noreferrer">Google Open Buildings 2.5D</a> (2023, CC BY 4.0), {n(site.stats.estimated)} estimated.</> : 'loading'}</li>
+        <li><b>Ground imagery:</b> <a href="https://s2maps.eu" target="_blank" rel="noreferrer">Sentinel-2 cloudless</a> by EOX, contains modified Copernicus Sentinel data 2016 and 2017, CC BY 4.0.</li>
+        <li><b>Hills and ground level:</b> <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noreferrer">Terrain Tiles</a> on AWS.</li>
+        <li><b>Live weather, air and sea:</b> <a href="https://open-meteo.com" target="_blank" rel="noreferrer">Open-Meteo</a>, CC BY 4.0, refreshed every 10 minutes. These are model values for the area, not a sensor on the roof.</li>
+        <li><b>Furniture scans and textures:</b> <a href="https://polyhaven.com" target="_blank" rel="noreferrer">Poly Haven</a>, CC0.</li>
+      </ul>
+      <h3>Drawn to look right, not surveyed</h3>
+      <p>Building colours and windows, moving cars, lit windows, rooftop tanks and distant night lights are illustrative. Sea Link pylons are placed from satellite imagery. Nothing here is a camera feed.</p>
+    </dialog>
+  )
+}
