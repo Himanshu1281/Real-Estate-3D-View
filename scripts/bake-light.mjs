@@ -14,15 +14,16 @@ if (isMainThread) {
   const { createServer } = await import('vite'), vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' })
   const { Flat } = await vite.ssrLoadModule('/src/engine/flat.ts'), { GRID } = await vite.ssrLoadModule('/src/engine/gi.ts'), { GLTFLoader } = await vite.ssrLoadModule('three/examples/jsm/loaders/GLTFLoader.js')
   const flat = new Flat(1, true)
-  const SMALL = /plant|calathea|vase|elephant|tea_set|clock|lantern|pot_|bowl|frame|lamp/ // too small to change the light in a room
+  const SMALL = /plant|calathea|vase|elephant|tea_set|clock|lantern|pot_|bowl|frame|lamp|cushion/ // too small to change the light in a room
   await flat.loadModels(async id => {
     if (SMALL.test(id)) return new THREE.Group()
-    const dir = `public/models/${id}/`, j = JSON.parse(readFileSync(`${dir}${id}.gltf`)); delete j.images; delete j.textures; delete j.materials; delete j.samplers; delete j.extensionsUsed; delete j.extensionsRequired
+    const abo = id.startsWith('abo/'), glb = abo && readFileSync(`public/models/${id}.glb`), end = abo && 20 + glb.readUInt32LE(12)
+    const dir = `public/models/${id}/`, j = JSON.parse(abo ? glb.subarray(20, end) : readFileSync(`${dir}${id}.gltf`)); delete j.images; delete j.textures; delete j.materials; delete j.samplers; delete j.extensionsUsed; delete j.extensionsRequired
     for (const m of j.meshes) for (const p of m.primitives) delete p.material
-    for (const b of j.buffers) b.uri = 'data:application/octet-stream;base64,' + readFileSync(dir + decodeURI(b.uri)).toString('base64')
-    return (await new GLTFLoader().parseAsync(JSON.stringify(j), '')).scene
+    for (const b of j.buffers) b.uri = 'data:application/octet-stream;base64,' + (abo ? glb.subarray(end + 8) : readFileSync(dir + decodeURI(b.uri))).toString('base64')
+    const { scene } = await new GLTFLoader().parseAsync(JSON.stringify(j), ''); if (abo) scene.traverse(o => { o.name = id }); return scene
   })
-  const ALBEDO = { floor: .58, wall: .74, accent: .3, ceiling: .84, trim: .8, wood: .25, dark: .06, sofa: .6, cushA: .25, cushB: .12, rug: .5, curtain: .66, linen: .78, throw: .22, counter: .08, cabinet: .72, metal: .4, black: .03, tile: .66, deck: .28, mirror: .7, white: .82, art1: .4, art2: .4, art3: .2, steel: .5 }
+  const ALBEDO = { floor: .58, wall: .74, accent: .3, ceiling: .84, trim: .8, wood: .25, dark: .06, sofa: .6, cushA: .25, cushB: .12, rug: .5, curtain: .66, linen: .78, throw: .22, counter: .08, cabinet: .72, metal: .4, black: .03, tile: .66, deck: .28, mirror: .7, white: .82, art1: .4, art2: .4, art3: .2, steel: .5, 'abo/sofa': .45, 'abo/bed_velvet': .35, 'abo/bed_wood': .5, 'abo/bed_channel': .6, 'abo/rug_floral': .4, 'abo/rug_plain': .55, 'abo/dining_table': .4 }
   const pos = [], alb = [], add = (g, m, a) => { const p = g.attributes.position, ix = g.index, v = new THREE.Vector3(), n = ix ? ix.count : p.count; for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, ix ? ix.getX(i) : i).applyMatrix4(m); pos.push(v.x, v.y, v.z); if (i % 3 === 0) alb.push(a) } }
   flat.group.updateMatrixWorld(true)
   flat.group.traverse(o => { if (!o.isMesh || /^(glass|sheer)$/.test(o.name) || o.material.isShaderMaterial) return; add(o.geometry, o.matrixWorld, o.name === 'glow' ? -1 : ALBEDO[o.name] ?? .3) })

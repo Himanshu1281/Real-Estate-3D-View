@@ -18,10 +18,11 @@ export function Sources({ onClose }: { onClose: () => void }) {
         <li><b>Aerial photo on the ground and roofs:</b> Esri World Imagery (Esri, Maxar, Earthstar Geographics and others). Not live.</li>
         <li><b>Hills and ground level:</b> <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noreferrer">Terrain Tiles</a> on AWS.</li>
         <li><b>Live weather, air and sea:</b> <a href="https://open-meteo.com" target="_blank" rel="noreferrer">Open-Meteo</a>, CC BY 4.0, refreshed every 10 minutes. These are model values for the area, not a sensor on the roof.</li>
+        <li><b>Sofa, beds, bedside tables, dining table, desk, bench, lamps, rugs and cushions:</b> 3D models of real products from <a href="https://amazon-berkeley-objects.s3.amazonaws.com/index.html" target="_blank" rel="noreferrer">Amazon Berkeley Objects</a>, © Amazon.com, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>, made smaller for the web. Dataset by M. Guillaumin, T. Dideriksen, K. Deng, H. Arora, J. Collins and J. Malik. Amazon does not endorse this site.</li>
         <li><b>Chairs, plants, clock, crockery and textures:</b> <a href="https://polyhaven.com" target="_blank" rel="noreferrer">Poly Haven</a>, CC0.</li>
       </ul>
       <h3>Drawn to look right, not surveyed</h3>
-      <p>The flat's walls, sofa, beds, kitchen and wardrobes are drawn. Building colours and windows, moving cars, lit windows, rooftop tanks and distant night lights are illustrative. Sea Link pylons are placed from satellite imagery. Nothing here is a camera feed.</p>
+      <p>The flat's walls, kitchen, bathrooms, wardrobes, curtains and TV are drawn. Building colours and windows, moving cars, lit windows, rooftop tanks and distant night lights are illustrative. Sea Link pylons are placed from satellite imagery. Nothing here is a camera feed.</p>
     </dialog>
   )
 }

@@ -35,7 +35,7 @@ Needs Node 24. Listings are kept in `server/data/` (a SQLite file and the upload
 ## What is real and what is drawn
 
 Real: aerial photos, building outlines, heights (satellite estimates for 2023), terrain, street photos, places nearby, current weather (a model, not a sensor on the building).
-The flat is an example, not a real project. Its chairs, plants and small items are scanned models; its walls, sofa, beds and kitchen are drawn.
+The flat is an example, not a real project. Its sofa, beds, tables, lamps, rugs, chairs and plants are 3D models of real pieces; its walls, kitchen, bathrooms, wardrobes and curtains are drawn.
 Drawn outside: walls and windows, shadows, rain, night lights. Aerial photos are not live.
 
 ## Before a public launch
@@ -54,5 +54,6 @@ Drawn outside: walls and windows, shadows, rain, night lights. Aerial photos are
 - Esri World Imagery (Esri terms), Terrain Tiles on AWS (see its own credits)
 - Panoramax (CC BY-SA 4.0), Wikimedia Commons (licence shown on each photo)
 - Open-Meteo (data CC BY 4.0), Poly Haven (CC0)
+- Amazon Berkeley Objects, © Amazon.com (CC BY 4.0), furniture models reduced in size by scripts/fetch-furniture.mjs
 
 Built with MapLibre GL JS, three.js, Photo Sphere Viewer, Spark, PMTiles and React.
