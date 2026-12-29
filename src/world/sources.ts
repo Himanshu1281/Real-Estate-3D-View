@@ -21,8 +21,8 @@ export async function search(q: string, signal: AbortSignal): Promise<Place[]> {
     return [{ name, detail, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], building: null, area: p.osm_key === 'place' || p.osm_key === 'boundary' || p.type !== 'house' }]
   }).slice(0, 7)
 }
-export async function addressAt(lat: number, lon: number): Promise<string> {
-  const p = (await json(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=en`)).features[0]?.properties
+export async function addressAt(lat: number, lon: number, signal?: AbortSignal): Promise<string> {
+  const p = (await json(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=en`, signal)).features[0]?.properties
   return p ? [p.street ?? p.name, p.locality, p.district, p.city, p.state].filter((v: string, i: number, a: string[]) => v && a.indexOf(v) === i).slice(0, 4).join(', ') : ''
 }
 export async function weatherAt(lat: number, lon: number): Promise<Weather> {
@@ -88,6 +88,8 @@ export async function postHome(d: Record<string, unknown>): Promise<string> {
   keep({ ...myHomes(), [id]: token })
   return id
 }
+export const publishHome = (id: string, details: Record<string, unknown>): Promise<Home> =>
+  send(`/api/homes/${id}/publish`, { method: 'POST', body: JSON.stringify(details), headers: { 'Content-Type': 'application/json', 'X-Owner-Token': myHomes()[id] ?? '' } })
 export const removeHome = async (id: string) => {
   await send(`/api/homes/${id}`, { method: 'DELETE', headers: { 'X-Owner-Token': myHomes()[id] ?? '' } })
   const { [id]: _, ...rest } = myHomes(); keep(rest)

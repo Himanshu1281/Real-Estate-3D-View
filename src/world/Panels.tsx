@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { tileX, tileY } from './BuildingLayer'
-import { addMedia, addressAt, aerial, looks360, myHomes, near, oneHome, phoneOf, photosNear, postHome, removeHome, search } from './sources'
+import { addMedia, addressAt, aerial, looks360, myHomes, near, phoneOf, photosNear, postHome, publishHome, removeHome, search } from './sources'
 import { useWorld } from './store'
 import { distance, FLOOR, homeName, metres, rupees, type Deal, type Home, type Near, type Place, type StreetPhoto } from './types'
 import { shown, type World } from './World'
@@ -14,20 +14,47 @@ type P = { world: World }
 /** With `onPick` the choice is handed over; without it the map goes there at once. */
 export function Search({ world, onPick }: P & { onPick?: (p: Place | null) => void }) {
   const [q, setQ] = useState(''), [list, setList] = useState<Place[] | null>(null), [bad, setBad] = useState(false), [at, setAt] = useState(0)
-  const chosen = useRef('')
+  const [open, setOpen] = useState(false)
+  const menu = useRef<HTMLUListElement>(null)
+  const dismiss = () => { setOpen(false); setList(null) }
   useEffect(() => {
-    if (q.trim().length < 3 || q === chosen.current) { setList(null); return }
-    const c = new AbortController(), t = setTimeout(() => search(q.trim(), c.signal).then(r => { setList(r); setAt(0); setBad(false) }, e => { if (e.name !== 'AbortError') { setList([]); setBad(true) } }), 320)
+    menu.current?.children[at]?.scrollIntoView({ block: 'nearest' })
+  }, [at, list])
+  useEffect(() => {
+    if (!open) return
+    const c = new AbortController()
+    const t = setTimeout(async () => {
+      try {
+        const results = await search(q.trim(), c.signal)
+        if (!c.signal.aborted) setList(results)
+      } catch {
+        if (!c.signal.aborted) { setList([]); setBad(true) }
+      }
+    }, 320)
     return () => { clearTimeout(t); c.abort() }
-  }, [q])
-  const go = (p: Place) => { chosen.current = p.name; setQ(p.name); setList(null); if (onPick) return onPick(p); if (p.area) return world.area(p); world.leave(); world.fly(p.lat, p.lon); world.choose(p) }
+  }, [q, open])
+  const go = (p: Place) => { dismiss(); setQ(p.name); if (onPick) return onPick(p); if (p.area) return world.area(p); world.leave(); world.fly(p.lat, p.lon); world.choose(p) }
   return (
-    <form className="w-search" role="search" onSubmit={e => { e.preventDefault(); if (list?.[at]) go(list[at]) }}>
-      <input value={q} onChange={e => { setQ(e.target.value); onPick?.(null) }} placeholder="Area, society, landmark or city" aria-label="Search any place in India" autoComplete="off" role="combobox" aria-expanded={!!list} aria-controls="w-found"
-        onKeyDown={e => { if (!list?.length) return; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setAt((at + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length) } else if (e.key === 'Escape') setList(null) }} />
-      {list && <ul id="w-found" role="listbox">
-        {list.map((p, i) => <li key={i} role="option" aria-selected={i === at}><button type="button" onClick={() => go(p)}><b>{p.name}</b><span>{p.detail}</span></button></li>)}
-        {!list.length && <li className="w-none">{bad ? 'Search is not answering. Try again in a moment.' : 'Nothing found in India for that. Try the area or city name.'}</li>}
+    <form className="w-search" role="search" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) dismiss() }} onSubmit={e => { e.preventDefault(); if (list?.[at]) go(list[at]) }}>
+      <input value={q} onChange={e => {
+        const value = e.target.value
+        setQ(value); setList(null); setAt(0); setBad(false)
+        setOpen(value.trim().length >= 3)
+        onPick?.(null)
+       }} placeholder="Area, society, landmark or city" aria-label="Search any place in India" autoComplete="off" role="combobox" aria-expanded={open} aria-controls={open ? "w-found" : undefined} aria-autocomplete="list"
+        aria-activedescendant={list?.[at] ? `w-place-${at}` : undefined}
+        onKeyDown={e => {
+          if (e.nativeEvent.isComposing) return
+          if (e.key === 'Escape') { dismiss(); return }
+          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+          e.preventDefault()
+          if (!open && q.trim().length >= 3) { setBad(false); setAt(0); setOpen(true) }
+          else if (list?.length) setAt((at + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length)
+        }} />
+      {open && <ul ref={menu} id="w-found" role="listbox" aria-label="Places" aria-busy={!list}>
+        {!list && <li className="w-none" role="status">Searching...</li>}
+        {list?.map((p, i) => <li id={`w-place-${i}`} key={i} role="option" aria-selected={i === at}><button type="button" tabIndex={-1} onMouseDown={e => e.preventDefault()} onClick={() => go(p)}><b>{p.name}</b><span>{p.detail}</span></button></li>)}
+        {list?.length === 0 && <li className="w-none">{bad ? 'Search is not answering. Try again in a moment.' : 'Nothing found in India for that. Try the area or city name.'}</li>}
       </ul>}
     </form>
   )
@@ -144,34 +171,50 @@ interface Pick { file: File; room: string; kind: 'photo' | 'pano' | 'scan' }
 const ROOMS = ['Living room', 'Kitchen', 'Bedroom', 'Bedroom 2', 'Bedroom 3', 'Bathroom', 'Balcony', 'View from balcony', 'Building']
 export function PostPanel({ world }: P) {
   const { pin, set } = useWorld(), [files, setFiles] = useState<Pick[]>([]), [err, setErr] = useState(''), [busy, setBusy] = useState(''), [deal, setDeal] = useState<Deal>('rent'), [address, setAddress] = useState('')
-  const draft = useRef<string | null>(null), typed = useRef(false)
-  useEffect(() => { if (pin && !typed.current) addressAt(pin.lat, pin.lon).then(a => { if (!typed.current) setAddress(a) }, () => {}) }, [pin?.lat, pin?.lon])
+  const draft = useRef<string | null>(null), uploaded = useRef(0), typed = useRef(false)
+  useEffect(() => {
+    if (typed.current) return
+    setAddress('')
+    if (!pin) return
+    const c = new AbortController()
+    addressAt(pin.lat, pin.lon, c.signal).then(a => {
+      if (!c.signal.aborted && !typed.current) setAddress(a)
+    }, () => { /* The address can still be entered manually. */ })
+    return () => c.abort()
+  }, [pin?.lat, pin?.lon])
   const add = async (list: File[]) => {
+    if (files.length + uploaded.current + list.length > 40) {
+      setErr('A home can have up to 40 files. Choose fewer files.')
+      return
+    }
+    setErr('')
     const now: Pick[] = []
     for (const file of list) { const scan = /\.(ply|spz|sog)$/i.test(file.name); now.push({ file, room: ROOMS[Math.min(files.length + now.length, ROOMS.length - 1)], kind: scan ? 'scan' : await looks360(file) ? 'pano' : 'photo' }) }
-    setFiles(f => [...f, ...now].slice(0, 40))
+    setFiles(f => [...f, ...now].slice(0, 40 - uploaded.current))
   }
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault(); setErr('')
     if (!pin) return setErr('Click the map to place your home first.')
-    if (!files.length) return setErr('Add at least one photo of a room.')
+    if (!files.length && !uploaded.current) return setErr('Add at least one photo of a room.')
     try {
       // If an upload fails part way, trying again continues the same listing.
-      if (!draft.current) { setBusy('Saving your home'); draft.current = await postHome({ ...Object.fromEntries(new FormData(e.currentTarget)), deal, address, ...pin }) }
+      const details = { ...Object.fromEntries(new FormData(e.currentTarget)), deal, address, ...pin }
+      if (!draft.current) { setBusy('Saving your home'); draft.current = await postHome(details) }
       let left = files
-      for (const [i, f] of files.entries()) { setBusy(`Uploading ${i + 1} of ${files.length}`); await addMedia(draft.current, f.room, f.kind, f.file); left = left.slice(1); setFiles(left) }
-      const h = await oneHome(draft.current); draft.current = null
+      for (const [i, f] of files.entries()) { setBusy(`Uploading ${i + 1} of ${files.length}`); await addMedia(draft.current, f.room, f.kind, f.file); uploaded.current++; left = left.slice(1); setFiles(left) }
+      setBusy('Publishing your home')
+      const h = await publishHome(draft.current, details); draft.current = null
       set({ pin: null, deal, bhk: null, maxPrice: null }); world.open(h); world.reload()
     } catch (x) { setErr((x as Error).message) } finally { setBusy('') }
   }
   return (
-    <form className="w-post" onSubmit={submit}>
+    <form className="w-post" inert={!!busy} onSubmit={submit}>
       <button type="button" className="w-back" onClick={() => set({ panel: 'browse', pin: null })}>Back to homes</button>
       <h2>List your home</h2>
       <p className={pin ? 'w-ok' : 'w-note'}>{pin ? 'Pin placed. Drag it to your exact building.' : 'Find your building on the map and click it.'}</p>
       <div className="w-seg" role="group" aria-label="Rent or sell">{(['rent', 'sale'] as Deal[]).map(d => <button type="button" key={d} aria-pressed={deal === d} onClick={() => setDeal(d)}>{d === 'rent' ? 'Rent out' : 'Sell'}</button>)}</div>
       <label>Title<input name="title" required maxLength={90} placeholder="Bright 2 BHK near the metro" /></label>
-      <label>Address<input value={address} onChange={e => { typed.current = true; setAddress(e.target.value) }} required maxLength={200} /></label>
+      <label>Address<input value={address} onChange={e => { typed.current = !!e.target.value.trim(); setAddress(e.target.value) }} required maxLength={200} /></label>
       <div className="w-two">
         <label>Home<select name="type"><option value="flat">Flat</option><option value="house">House</option></select></label>
         <label>Bedrooms<select name="bhk" defaultValue="2"><option value="0">Studio</option>{[1, 2, 3, 4, 5, 6].map(n => <option key={n}>{n}</option>)}</select></label>
@@ -182,7 +225,7 @@ export function PostPanel({ world }: P) {
       </div>
       <label>Furnishing<select name="furnishing"><option value="none">None</option><option value="semi">Partly furnished</option><option value="full">Fully furnished</option></select></label>
       <label>About the home<textarea name="about" rows={3} maxLength={1500} /></label>
-      <fieldset><legend>Photos of your rooms</legend>
+      <fieldset disabled={!!busy}><legend>Photos of your rooms</legend>
         <p className="w-soft">Stand in the middle of each room and take a 360° photo with your phone's panorama sphere or a 360° camera. Buyers can then look around the real room. Normal photos work too, and so do 3D scans (.ply, .spz, .sog).</p>
         <label className="w-drop">Add photos or scans<input type="file" multiple accept="image/jpeg,image/png,image/webp,.ply,.spz,.sog" onChange={e => { void add([...e.target.files ?? []]); e.target.value = '' }} /></label>
         <ul>{files.map((f, i) => <li key={f.file.name + i}><input aria-label={`Room shown in ${f.file.name}`} list="w-rooms" value={f.room} maxLength={40} required onChange={e => setFiles(files.map((x, j) => j === i ? { ...x, room: e.target.value } : x))} /><small>{f.kind === 'pano' ? '360°' : f.kind === 'scan' ? '3D scan' : 'Photo'}</small><button type="button" aria-label={`Remove ${f.file.name}`} onClick={() => setFiles(files.filter((_, j) => j !== i))}>×</button></li>)}</ul>

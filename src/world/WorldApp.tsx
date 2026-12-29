@@ -51,7 +51,7 @@ export default function WorldApp() {
         <header className="w-top">
           <button className="w-brand" onClick={() => world.start()} aria-label="Asli Ghar, home">Asli Ghar</button>
           {!out && !hero && <Search world={world} />}
-          <nav>{!out && <><button onClick={() => s.set({ panel: 'mine' })}>My listings</button><button onClick={() => s.set({ panel: 'post' })}>List your home</button></>}<button onClick={() => setAbout(true)}>What is real</button></nav>
+          <nav>{!out && <><button onClick={() => s.set({ panel: 'mine' })}>My listings</button><button onClick={() => s.set({ panel: 'post' })} aria-label="List your home">List<span> your home</span></button></>}<button onClick={() => setAbout(true)} aria-label="What is real"><span>What is real</span><b className="w-help">?</b></button></nav>
         </header>
         {hero ? <Hero world={world} /> : !out && !s.trip && <aside className="w-panel" data-open={sheet} key={s.panel}><button className="w-grip" aria-expanded={sheet} onClick={() => setSheet(!sheet)}>{sheet ? 'Show the map' : 'Show details'}</button><div className="w-body">
           {s.panel === 'place' ? <PlacePanel world={world} /> : s.panel === 'home' ? <HomePanel world={world} /> : s.panel === 'post' ? <PostPanel world={world} /> : s.panel === 'mine' ? <Mine world={world} /> : <Browse world={world} />}

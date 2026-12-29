@@ -71,6 +71,20 @@ export class World {
         layers: [...streets.slice(0, at), ...extra, ...streets.slice(at)],
       },
     })
+    // The street style references some POI categories absent from its sprite.
+    this.map.setMissingStyleImageResolver(id => {
+      if (!id || this.map.hasImage(id)) return
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 16
+      const ctx = canvas.getContext('2d')!
+      ctx.arc(8, 8, 5, 0, 2 * Math.PI)
+      ctx.fillStyle = '#42666a'
+      ctx.fill()
+      ctx.strokeStyle = 'white'
+      ctx.lineWidth = 2
+      ctx.stroke()
+      this.map.addImage(id, ctx.getImageData(0, 0, 16, 16), { pixelRatio: 2 })
+    })
     this.map.on('style.load', () => { this.setup(); useWorld.getState().set({ ready: true }); this.drift(); if (innerWidth <= 820) box.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show') })
     this.map.on('error', e => console.warn('[map]', e.error?.message))
   }

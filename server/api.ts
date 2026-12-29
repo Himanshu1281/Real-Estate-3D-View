@@ -7,13 +7,18 @@ import { promisify } from 'node:util'
 import { gzip } from 'node:zlib'
 import { buildings, nearby } from './world.ts'
 
-const FILES = 'server/data/media'
+const DATA = process.env.ASLI_GHAR_DATA || 'server/data'
+const FILES = `${DATA}/media`
 mkdirSync(FILES, { recursive: true })
-const db = new DatabaseSync('server/data/homes.db')
+const db = new DatabaseSync(`${DATA}/homes.db`)
 db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
 CREATE TABLE IF NOT EXISTS homes(id TEXT PRIMARY KEY, token TEXT NOT NULL, deal TEXT, type TEXT, bhk INTEGER, area INTEGER, floor INTEGER, floors INTEGER, price INTEGER, furnishing TEXT, title TEXT, about TEXT, address TEXT, lat REAL, lon REAL, owner TEXT, phone TEXT, created INTEGER);
 CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY, home TEXT NOT NULL REFERENCES homes(id) ON DELETE CASCADE, room TEXT, kind TEXT, mime TEXT, pos INTEGER);
 CREATE INDEX IF NOT EXISTS place ON homes(lat, lon);`)
+// Preserve listings created before explicit publication was introduced.
+if (!db.prepare('PRAGMA table_info(homes)').all().some(c => c.name === 'published')) {
+  db.exec('ALTER TABLE homes ADD COLUMN published INTEGER NOT NULL DEFAULT 1')
+}
 const PUBLIC = 'id,deal,type,bhk,area,floor,floors,price,furnishing,title,about,address,lat,lon,owner,created'
 const zip = promisify(gzip)
 class Oops extends Error { code: number; constructor(code: number, message: string) { super(message); this.code = code } }
@@ -75,7 +80,7 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
   }
   if (m === 'GET' && p[0] === 'nearby') return packed(await nearby(num(q.get('lat'), 6, 38, 'latitude'), num(q.get('lon'), 67, 98, 'longitude')), 'application/json', 3600)
   if (m === 'GET' && p[0] === 'media' && /^[\w-]{36}$/.test(p[1] ?? '')) {
-    const f = db.prepare('SELECT mime,kind FROM media WHERE id=?').get(p[1]) as { mime: string; kind: string } | undefined
+    const f = db.prepare('SELECT mime,kind FROM media WHERE id=? AND home IN (SELECT id FROM homes WHERE published=1)').get(p[1]) as { mime: string; kind: string } | undefined
     if (!f) throw new Oops(404, 'File not found.')
     const path = `${FILES}/${p[1]}`
     res.writeHead(200, { 'Content-Type': f.kind === 'scan' ? 'application/octet-stream' : f.mime, 'Content-Length': (await stat(path)).size, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' })
@@ -86,32 +91,40 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
   if (m === 'GET' && !p[1]) {
     const b = (q.get('bbox') ?? '').split(',').map(Number)
     if (b.length !== 4 || b.some(v => !Number.isFinite(v))) throw new Oops(400, 'Bad map area.')
-    return json(db.prepare(`SELECT ${PUBLIC} FROM homes WHERE lon BETWEEN ? AND ? AND lat BETWEEN ? AND ? ORDER BY created DESC LIMIT 300`).all(b[0], b[2], b[1], b[3]).map(withMedia))
+    return json(db.prepare(`SELECT ${PUBLIC} FROM homes WHERE published=1 AND lon BETWEEN ? AND ? AND lat BETWEEN ? AND ? ORDER BY created DESC LIMIT 300`).all(b[0], b[2], b[1], b[3]).map(withMedia))
   }
   if (m === 'GET' && !p[2]) {
-    const h = db.prepare(`SELECT ${PUBLIC} FROM homes WHERE id=?`).get(p[1])
+    const h = db.prepare(`SELECT ${PUBLIC} FROM homes WHERE published=1 AND id=?`).get(p[1])
     if (!h) throw new Oops(404, 'This home is no longer listed.')
     return json(withMedia(h))
   }
   if (m === 'GET' && p[2] === 'phone') {
     limit(req, 'phone', 15, 60)
-    const h = db.prepare('SELECT phone FROM homes WHERE id=?').get(p[1])
+    const h = db.prepare('SELECT phone FROM homes WHERE published=1 AND id=?').get(p[1])
     if (!h) throw new Oops(404, 'This home is no longer listed.')
     return json(h)
   }
-  if (m === 'POST' && !p[1]) {
-    limit(req, 'post', 10, 60)
+  if (m === 'POST' && (!p[1] || p[2] === 'publish')) {
+    if (p[1]) owned(req, p[1])
+    else limit(req, 'post', 10, 60)
     let d: any
     try { d = JSON.parse((await body(req, 2e4)).toString()) } catch (e) { throw e instanceof Oops ? e : new Oops(400, 'The form could not be read.') }
     const phone = String(d.phone ?? '').replace(/[\s-]/g, '').replace(/^(\+91|0)/, '')
     if (!/^[6-9]\d{9}$/.test(phone)) throw new Oops(400, 'Enter a 10-digit Indian mobile number.')
     const floors = num(d.floors, 0, 120, 'floors in the building'), floor = num(d.floor, 0, 120, 'your floor')
     if (floor > floors) throw new Oops(400, 'Your floor is higher than the building.')
-    const id = randomUUID(), token = randomBytes(24).toString('base64url')
-    db.prepare('INSERT INTO homes VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id, hash(token), pick(d.deal, ['rent', 'sale'], 'rent or sale'), pick(d.type, ['flat', 'house'], 'flat or house'),
+    const values = [pick(d.deal, ['rent', 'sale'], 'rent or sale'), pick(d.type, ['flat', 'house'], 'flat or house'),
       num(d.bhk, 0, 10, 'bedrooms'), num(d.area, 80, 50000, 'the area'), floor, floors, num(d.price, 500, 5e9, 'the price'), pick(d.furnishing, ['none', 'semi', 'full'], 'furnishing'),
-      text(d.title, 90, 'a title'), text(d.about, 1500, '', false), text(d.address, 200, 'the address'), num(d.lat, 6, 38, 'the map pin'), num(d.lon, 67, 98, 'the map pin'), text(d.owner, 60, 'your name'), phone, Date.now())
-    return json({ id, token }, 201)
+      text(d.title, 90, 'a title'), text(d.about, 1500, '', false), text(d.address, 200, 'the address'), num(d.lat, 6, 38, 'the map pin'), num(d.lon, 67, 98, 'the map pin'), text(d.owner, 60, 'your name'), phone]
+    if (!p[1]) {
+      const id = randomUUID(), token = randomBytes(24).toString('base64url')
+      db.prepare('INSERT INTO homes VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)').run(id, hash(token), ...values, Date.now())
+      return json({ id, token }, 201)
+    }
+    if (!db.prepare('SELECT 1 FROM media WHERE home=?').get(p[1])) throw new Oops(400, 'Add a photo or scan before publishing.')
+    db.prepare(`UPDATE homes SET deal=?,type=?,bhk=?,area=?,floor=?,floors=?,price=?,furnishing=?,title=?,about=?,address=?,
+      lat=?,lon=?,owner=?,phone=?,created=?,published=1 WHERE id=? AND published=0`).run(...values, Date.now(), p[1])
+    return json(withMedia(db.prepare(`SELECT ${PUBLIC} FROM homes WHERE id=?`).get(p[1])))
   }
   if (m === 'PUT' && p[2] === 'media') {
     owned(req, p[1])
@@ -121,8 +134,9 @@ async function route(req: IncomingMessage, res: ServerResponse, url: URL): Promi
     const data = await body(req, kind === 'scan' ? 12e7 : 15e6), mime = sniff(data, kind)
     if (!mime) throw new Oops(415, kind === 'scan' ? 'Scans must be .ply, .spz or .sog files.' : 'Photos must be JPEG or WebP.')
     const id = randomUUID()
+    const room = text(q.get('room'), 40, 'a room name')
     await writeFile(`${FILES}/${id}`, data)
-    db.prepare('INSERT INTO media VALUES(?,?,?,?,?,?)').run(id, p[1], text(q.get('room'), 40, 'a room name'), kind, mime, n)
+    db.prepare('INSERT INTO media VALUES(?,?,?,?,?,?)').run(id, p[1], room, kind, mime, n)
     return json({ id }, 201)
   }
   if (m === 'DELETE' && p[1] && !p[2]) {
