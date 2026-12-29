@@ -1,0 +1,110 @@
+{
+ "toilet": {
+  "uid": "883a2fb67b5045598a94cd172c790237",
+  "path": "glbs/000-094/883a2fb67b5045598a94cd172c790237.glb",
+  "title": "Toilet",
+  "author": "1239899282",
+  "licence": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/883a2fb67b5045598a94cd172c790237",
+  "tex": 512
+ },
+ "toilet_square": {
+  "uid": "455028add66d48e7ae391beda0a6dae6",
+  "path": "glbs/000-080/455028add66d48e7ae391beda0a6dae6.glb",
+  "title": "HD177A",
+  "author": "wadeedchishty",
+  "licence": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/455028add66d48e7ae391beda0a6dae6",
+  "tex": 512
+ },
+ "sink": {
+  "uid": "504248ed68e3480a807aced6f002b2d5",
+  "path": "glbs/000-147/504248ed68e3480a807aced6f002b2d5.glb",
+  "title": "Kitchen Sink",
+  "author": "HippoStance",
+  "licence": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/504248ed68e3480a807aced6f002b2d5",
+  "tex": 1024
+ },
+ "vanity_round": {
+  "uid": "12b9545d618d4d02ad38e0262fba0cf8",
+  "path": "glbs/000-138/12b9545d618d4d02ad38e0262fba0cf8.glb",
+  "title": "Bm7 C1",
+  "author": "KRONZI",
+  "licence": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/12b9545d618d4d02ad38e0262fba0cf8",
+  "tex": 1024
+ },
+ "vanity_oval": {
+  "uid": "d9c061979e9048dab4f780ff70337d9d",
+  "path": "glbs/000-146/d9c061979e9048dab4f780ff70337d9d.glb",
+  "title": "Woodcote54 SHWR K2 V1",
+  "author": "KRONZI",
+  "licence": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/d9c061979e9048dab4f780ff70337d9d",
+  "tex": 1024
+ },
+ "shower": {
+  "uid": "3c40aed20ab54b308a92b1ae2c628573",
+  "path": "glbs/000-135/3c40aed20ab54b308a92b1ae2c628573.glb",
+  "title": "99727",
+  "author": "standardhidraulica",
+  "licence": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/3c40aed20ab54b308a92b1ae2c628573",
+  "tex": 512
+ },
+ "towel_folded": {
+  "uid": "35b76b90614d49a3aa92eeeb6afec60f",
+  "path": "glbs/000-019/35b76b90614d49a3aa92eeeb6afec60f.glb",
+  "title": "White Towel",
+  "author": "Anežka Hájková",
+  "licence": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/35b76b90614d49a3aa92eeeb6afec60f",
+  "tex": 1024
+ },
+ "towel_hanging": {
+  "uid": "e7b99e157e3a4a33a7d054a4542544f7",
+  "path": "glbs/000-120/e7b99e157e3a4a33a7d054a4542544f7.glb",
+  "title": "Low Poly hanging cloth 3",
+  "author": "Arthur.Zim",
+  "licence": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/e7b99e157e3a4a33a7d054a4542544f7",
+  "tex": 1024
+ },
+ "paper_holder": {
+  "uid": "96e96772a7564df0b417244bd2be33f3",
+  "path": "glbs/000-092/96e96772a7564df0b417244bd2be33f3.glb",
+  "title": "toilet paper dispenser",
+  "author": "tobei",
+  "licence": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/96e96772a7564df0b417244bd2be33f3",
+  "tex": 512
+ },
+ "toaster": {
+  "uid": "0dd620043178479db6752ab103b1e04e",
+  "path": "glbs/000-156/0dd620043178479db6752ab103b1e04e.glb",
+  "title": "Toaster",
+  "author": "Artem P",
+  "licence": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/0dd620043178479db6752ab103b1e04e",
+  "tex": 512
+ },
+ "fridge": {
+  "uid": "2071bda681b642218b6829b82e4fd93b",
+  "path": "glbs/000-077/2071bda681b642218b6829b82e4fd93b.glb",
+  "title": "Refrigerator - Grey Polished Metal",
+  "author": "Glowbox 3D",
+  "licence": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/2071bda681b642218b6829b82e4fd93b",
+  "tex": 1024
+ },
+ "oven": {
+  "uid": "50be70931dcb4a838b906382233a28f1",
+  "path": "glbs/000-060/50be70931dcb4a838b906382233a28f1.glb",
+  "title": "Built-in oven",
+  "author": "3DDomino",
+  "licence": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/50be70931dcb4a838b906382233a28f1",
+  "tex": 1024
+ }
+}

@@ -5,6 +5,7 @@ const ITEMS = { // name: [product id, texture size]
   sofa: ['B07BWJCPPP', 2048], bed_velvet: ['B075QGD5HS', 2048], bed_wood: ['B07B4W81YX', 1024], bed_channel: ['B07B4YXNR3', 1024],
   nightstand_wood: ['B075Z8GZ9X', 1024], nightstand_walnut: ['B07VB7Q6W7', 1024], lamp_marble: ['B0825CP3NS', 512], lamp_globe: ['B082XLFFCG', 512],
   floor_lamp: ['B07374SBFN', 512], dining_table: ['B07QGWMTDY', 1024], desk: ['B07JXXR83F', 1024], bench: ['B075QDV39B', 1024], rug_floral: ['B0735TZD8F', 2048], rug_plain: ['B071ZJ6CK3', 1024], cushion_mustard: ['B07JLSSWLN', 512], cushion_rust: ['B07MF1RKS9', 512], cushion_ink: ['B074VMBGCR', 512],
+  fry_pans: ['B07BG61THW', 512], soap_pump: ['B07FFSKHK4', 512], vanity_light: ['B07QD5RGPB', 512], baskets: ['B07HSJX4TG', 512],
 }
 const run = promisify(execFile), tmp = join(tmpdir(), 'abo-models'); mkdirSync(tmp, { recursive: true })
 const todo = Object.entries(ITEMS).filter(([n]) => !existsSync(`public/models/abo/${n}.glb`)); mkdirSync('public/models/abo', { recursive: true })

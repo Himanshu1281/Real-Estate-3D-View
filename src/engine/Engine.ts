@@ -74,6 +74,7 @@ export class Engine {
   private pos = V(); private dir = V(0, 0, -1)
   private stride = new THREE.Vector2(); private vel = { yaw: 0, pitch: 0 }; private keys = new Set<string>(); private drag: { x: number; y: number; moved: number; id: number } | null = null; private pinch = 0; private touches = new Map<number, { x: number; y: number }>(); private idle = 0
   private envStamp = ''; private envAt = 0; private probeLeft = 0; private probeAt = 0; private shadowStamp = ''; private seenAt = 0
+  private cool = 0
   private lamps = 0
   private blind = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })
   private route: Walk | null = null; private onFoot = false; private rest = 0
@@ -98,7 +99,7 @@ export class Engine {
     progress('Furnishing the flat'); await new Promise(r => setTimeout(r, 0))
     this.tower = new Tower(this.base); this.flat = new Flat(this.lite ? 4 : this.renderer.capabilities.getMaxAnisotropy()); this.tower.group.add(this.side); this.side.add(this.flat.group)
     await Promise.all([this.flat.loadModels(), loadLight()]); if (this.disposed) return
-    this.buildRain(); this.scene.add(this.tower.group); this.tower.group.traverse(o => { o.layers.set(LOCAL) }); this.tower.hit.layers.enableAll(); this.flat.group.traverse(o => { if (/^(wall|floor|ceiling|tile)$/.test(o.name)) o.layers.enable(MASK) })
+    this.buildRain(); this.scene.add(this.tower.group); this.tower.group.traverse(o => { o.layers.set(LOCAL) }); this.tower.hit.layers.enableAll(); this.flat.group.traverse(o => { if (/^(wall|floor|ceiling|tile|splash|wet)$/.test(o.name)) o.layers.enable(MASK) })
     this.pipeline(); this.listen(); this.resize()
     this.unsub = useStore.subscribe((s, p) => this.sync(s, p))
     const s = useStore.getState(); this.place(); this.flat.setStyle(s.style, s.own); this.enter(s.room); this.pose(1)
@@ -140,7 +141,8 @@ export class Engine {
     const toSun = Math.max(0, this.dir.x * a.sun.x + this.dir.z * a.sun.z); f.color.copy(a.fogColor).lerp(a.uniforms.uGlow.value as THREE.Color, .32 * Math.pow(toSun, 3)); this.tower.night.value = a.night
     const stamp = `${a.sunAltitude.toFixed(1)}|${a.sun.x.toFixed(2)}|${a.air.cloud.toFixed(1)}|${Math.log(a.air.vis).toFixed(1)}|${a.air.smog.toFixed(1)}`
     if (stamp !== this.envStamp && now - this.envAt > 160) { this.envStamp = stamp; this.envAt = now; const old = this.skyRT; this.skyRT = this.pmrem.fromScene(a.envScene, 0, .1, 100); this.scene.environment = this.skyRT.texture; this.scene.environmentIntensity = 1.15; old?.dispose(); this.probeLeft = Math.max(this.probeLeft, 2) }
-    const want = s.mode === 'tower' || s.mode === 'roof' ? 0 : s.lamps === null ? clamp(.42 + a.night * .75, 0, 1) : +s.lamps; this.lamps += (want - this.lamps) * .06; this.flat.setLamps(this.lamps)
+    const wet = s.room === 'bath' || s.room === 'ensuite' // no window, so the lights are on, and a little whiter
+    const want = s.mode === 'tower' || s.mode === 'roof' ? 0 : s.lamps === null ? (wet && s.mode === 'room' ? 1 : clamp(.42 + a.night * .75, 0, 1)) : +s.lamps; this.lamps += (want - this.lamps) * .06; this.cool += (+wet - this.cool) * .06; this.flat.setLamps(this.lamps, this.cool)
     // daylight entering the windows: the sky's own colour, plus sunshine scattered off floors and walls
     const z = a.uniforms.uZen.value as THREE.Color, h = a.uniforms.uHor.value as THREE.Color, w = a.uniforms.uGlow.value as THREE.Color
     const g = (z.g + h.g) * .5, mix = (i: 'r' | 'g' | 'b') => ((z[i] + h[i]) * .225 + g * .55 + w[i] * .14 + a.sunColor[i] * .02) * GAIN; gi.uGiSky.value.setRGB(mix('r') * 1.05, mix('g'), mix('b') * .92); gi.uGiInv.value.copy(this.flat.group.matrixWorld).invert()
